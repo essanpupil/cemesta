@@ -1,0 +1,59 @@
+name: 'cemesta'
+services:
+  cemesta:
+    build:
+      context: .
+      tags:
+        - cemesta:latest
+    develop:
+      watch:
+        - path: .
+          action: rebuild
+    volumes:
+      - static:/app/static
+    post_start:
+      - command: python manage.py collectstatic --noinput
+        user: root
+    ports:
+      - "8000:8000"
+    command: uvicorn cemesta.asgi:application --host 0.0.0.0 --port 8000
+    # healthcheck:
+    #   test: ["CMD", "curl", "http://localhost:8000/healthz"]
+    #   interval: 1m30s
+    #   timeout: 30s
+    #   retries: 5
+    #   start_period: 30s
+    depends_on:
+      db_cemesta:
+        condition: service_healthy
+    environment:
+      STATIC_ROOT: /app/static
+      STATIC_URL: 'http://localhost:8001/'
+      DEBUG: 'false'
+      SECRET_KEY: 'xwno-!e*lmq_8qokw!2q&#yl#f@c)_c7!_oeeagx&w9c*op_+t'
+      ALLOWED_HOSTS: 'localhost'
+      DATABASE_NAME: postgres
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: rahasiakabupaten
+      DATABASE_HOST: db_jagat
+      DATABASE_PORT: 5432
+  static_cemesta:
+    image: nginx:1.28-alpine
+    depends_on:
+      - cemesta
+    ports:
+      - "8001:80"
+    volumes:
+      - static:/usr/share/nginx/html:ro
+
+  db_cemesta:
+    image: postgres:17
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres']
+    environment:
+      POSTGRES_PASSWORD: rahasiakabupaten
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
+  static:
